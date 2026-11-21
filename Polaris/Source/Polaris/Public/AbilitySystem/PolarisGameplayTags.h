@@ -17,4 +17,6 @@ namespace PolarisGameplayTags
 
 	// Abilities
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Combat_Fire);
+
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Damage);
 }

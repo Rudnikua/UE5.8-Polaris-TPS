@@ -20,11 +20,9 @@ class POLARIS_API APolarisWeapon : public AActor
 public:
 	APolarisWeapon();
 
-	// Повертає світову локацію та ротацію сокета дула (Muzzle)
 	FVector GetMuzzleLocation() const;
 	FRotator GetMuzzleRotation() const;
 
-	// Повертає світовий трансформ сокета під ліву руку
 	UFUNCTION(BlueprintPure, Category = "Polaris|Weapon")
 	FTransform GetLeftHandIKTransform() const;
 
@@ -33,6 +31,14 @@ public:
 	FORCEINLINE float GetMaxRange() const { return MaxRange; }
 	FORCEINLINE float GetDamageFalloffStart() const { return DamageFalloffStart; }
 
+	FORCEINLINE bool IsFullAuto() const { return FireMode == EPolarisFireMode::FullAuto; }
+	FORCEINLINE float GetMinDamageMultiplier() const { return MinDamageMultiplier; }
+
+	FORCEINLINE float GetHipBaseSpread() const { return HipBaseSpread; }
+	FORCEINLINE float GetADSBaseSpread() const { return ADSBaseSpread; }
+	FORCEINLINE float GetSpreadPerShot() const { return SpreadPerShot; }
+	FORCEINLINE float GetMaxSpread() const { return MaxSpread; }
+	FORCEINLINE float GetSpreadRecoveryRate() const { return SpreadRecoveryRate; }
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Polaris|Weapon")
 	TObjectPtr<UStaticMeshComponent> WeaponMesh;
@@ -46,14 +52,30 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Polaris|Weapon|Stats")
 	EPolarisFireMode FireMode = EPolarisFireMode::FullAuto;
 
-	// Пострілів за хвилину (для M4A1 стандарт 750-800 RPM -> ~0.08 сек між пострілами)
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Polaris|Weapon|Stats")
 	float FireRateRPM = 750.0f;
 
-	// Початок падіння шкоди (25 метрів = 2500 см) та максимальна дистанція (100 м = 10000 см)
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Polaris|Weapon|Stats")
 	float DamageFalloffStart = 2500.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Polaris|Weapon|Stats")
 	float MaxRange = 10000.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Polaris|Weapon|Stats", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float MinDamageMultiplier = 0.4f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Polaris|Weapon|Spread")
+	float HipBaseSpread = 1.5f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Polaris|Weapon|Spread")
+	float ADSBaseSpread = 0.25f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Polaris|Weapon|Spread")
+	float SpreadPerShot = 0.45f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Polaris|Weapon|Spread")
+	float MaxSpread = 5.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Polaris|Weapon|Spread")
+	float SpreadRecoveryRate = 4.0f;
 };

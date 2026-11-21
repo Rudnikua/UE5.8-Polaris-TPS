@@ -8,7 +8,6 @@ APolarisWeapon::APolarisWeapon()
 	WeaponMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WeaponMesh"));
 	SetRootComponent(WeaponMesh);
 
-	// Вимикаємо колізію для мешу зброї, щоб вона не штовхала капсулу гравця і не блокувала камеру
 	WeaponMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
 

@@ -64,6 +64,18 @@ void APolarisBaseCharacter::Tick(float DeltaTime)
 	}
 
 	UpdateWallCollisionTrace(DeltaTime);
+
+	if (CombatAttributeSet && CurrentWeapon)
+	{
+		const float TargetSpread = IsAiming() ? CurrentWeapon->GetADSBaseSpread() : CurrentWeapon->GetHipBaseSpread();
+		const float CurrentSpread = CombatAttributeSet->GetWeaponSpread();
+
+		if (!FMath::IsNearlyEqual(CurrentSpread, TargetSpread, 0.01f))
+		{
+			const float InterpedSpread = FMath::FInterpTo(CurrentSpread, TargetSpread, DeltaTime, CurrentWeapon->GetSpreadRecoveryRate());
+			CombatAttributeSet->SetWeaponSpread(InterpedSpread);
+		}
+	}
 }
 
 UAbilitySystemComponent* APolarisBaseCharacter::GetAbilitySystemComponent() const
@@ -204,7 +216,7 @@ void APolarisBaseCharacter::StopAiming()
 
 void APolarisBaseCharacter::StartFiring()
 {
-	if (!AbilitySystemComponent || IsWeaponBlocked()) return;
+	if (!AbilitySystemComponent || !IsWeaponEquipped() || IsWeaponBlocked()) return;
 
 	FGameplayTagContainer FireTagContainer;
 	FireTagContainer.AddTag(PolarisGameplayTags::Ability_Combat_Fire);

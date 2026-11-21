@@ -11,4 +11,6 @@ namespace PolarisGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_Equipped_Rifle, "State.Equipped.Rifle", "Character has a rifle equipped in hands");
 
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Combat_Fire, "Ability.Combat.Fire", "Ability to fire a weapon");
+
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Data_Damage, "Data.Damage", "Gameplay effect data tag for damage");
 }
