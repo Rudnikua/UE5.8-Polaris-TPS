@@ -7,6 +7,7 @@
 #include "Characters/PolarisBaseCharacter.h"
 #include "Weapons/PolarisWeapon.h"
 #include "DrawDebugHelpers.h"
+#include "Animation/AnimInstance.h"
 
 UPolarisGA_FireWeapon::UPolarisGA_FireWeapon()
 {
@@ -65,6 +66,14 @@ void UPolarisGA_FireWeapon::FireShot()
 		return;
 	}
 
+	if (!Character->IsAlignedWithCamera(55.0f))
+	{
+		UAbilityTask_WaitDelay* AlignWaitTask = UAbilityTask_WaitDelay::WaitDelay(this, 0.04f);
+		AlignWaitTask->OnFinish.AddDynamic(this, &UPolarisGA_FireWeapon::OnFireDelayFinished);
+		AlignWaitTask->ReadyForActivation();
+		return;
+	}
+
 	FHitResult FinalHit;
 	if (PerformHitscanTrace(Character, Weapon, FinalHit))
 	{
@@ -81,6 +90,16 @@ void UPolarisGA_FireWeapon::FireShot()
 	}
 
 	ConsumeAmmoAndExpandSpread(Character, Weapon);
+
+	Character->ApplyWeaponRecoil();
+
+	if (UAnimMontage* FireMontage = Weapon->GetFireAnimMontage())
+	{
+		if (UAnimInstance* AnimInstance = Character->GetMesh() ? Character->GetMesh()->GetAnimInstance() : nullptr)
+		{
+			AnimInstance->Montage_Play(FireMontage);
+		}
+	}
 
 	const float TimeBetweenShots = Weapon->GetTimeBetweenShots();
 
@@ -108,7 +127,7 @@ bool UPolarisGA_FireWeapon::PerformHitscanTrace(APolarisBaseCharacter* Character
 
 	const float CurrentSpreadDeg = Character->GetCombatAttributeSet()->GetWeaponSpread();
 	const FVector AimDir = FMath::VRandCone(ViewRot.Vector(), FMath::DegreesToRadians(CurrentSpreadDeg));
-
+	
 	const float MaxRange = Weapon->GetMaxRange();
 	const FVector CameraTraceEnd = ViewLoc + (AimDir * MaxRange);
 
@@ -117,11 +136,14 @@ bool UPolarisGA_FireWeapon::PerformHitscanTrace(APolarisBaseCharacter* Character
 	QueryParams.AddIgnoredActor(Weapon);
 	QueryParams.bReturnPhysicalMaterial = true; // Готовий фундамент під Impact surface detection (пункт 5 Phase 2)
 
+	const FVector MuzzleLoc = Weapon->GetMuzzleLocation();
+	const float CamToMuzzleDist = FMath::Max(0.0f, FVector::DotProduct(MuzzleLoc - ViewLoc, ViewRot.Vector()));
+	const FVector CameraTraceStart = ViewLoc + (AimDir * CamToMuzzleDist);
+
 	FHitResult CameraHit;
-	const bool bCameraHit = World->LineTraceSingleByChannel(CameraHit, ViewLoc, CameraTraceEnd, ECC_Visibility, QueryParams);
+	const bool bCameraHit = World->LineTraceSingleByChannel(CameraHit, CameraTraceStart, CameraTraceEnd, ECC_Visibility, QueryParams);
 	const FVector AimPoint = bCameraHit ? CameraHit.ImpactPoint : CameraTraceEnd;
 
-	const FVector MuzzleLoc = Weapon->GetMuzzleLocation();
 	const FVector MuzzleDir = (AimPoint - MuzzleLoc).GetSafeNormal();
 	const FVector MuzzleTraceEnd = MuzzleLoc + (MuzzleDir * (FVector::Dist(MuzzleLoc, AimPoint) + 25.0f));
 

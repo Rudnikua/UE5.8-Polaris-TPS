@@ -16,6 +16,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Weapons/PolarisWeapon.h"
 #include "Animation/AnimInstance.h"
+#include "Curves/CurveVector.h"
 
 APolarisBaseCharacter::APolarisBaseCharacter()
 {
@@ -26,8 +27,8 @@ APolarisBaseCharacter::APolarisBaseCharacter()
 	bUseControllerRotationRoll = false;
 
 	GetCharacterMovement()->bOrientRotationToMovement = true;
-	GetCharacterMovement()->bUseControllerDesiredRotation = true;
-	GetCharacterMovement()->RotationRate = FRotator(0.0f, 600.0f, 0.0f);
+	GetCharacterMovement()->bUseControllerDesiredRotation = false;
+	GetCharacterMovement()->RotationRate = FRotator(0.0f, 500.0f, 0.0f);
 
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
@@ -50,6 +51,8 @@ APolarisBaseCharacter::APolarisBaseCharacter()
 void APolarisBaseCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	
+	UpdateRecoil(DeltaTime);
 
 	if (CameraBoom && FollowCamera)
 	{
@@ -64,6 +67,7 @@ void APolarisBaseCharacter::Tick(float DeltaTime)
 	}
 
 	UpdateWallCollisionTrace(DeltaTime);
+	UpdateWeaponAimData(DeltaTime);
 
 	if (CombatAttributeSet && CurrentWeapon)
 	{
@@ -110,6 +114,36 @@ FTransform APolarisBaseCharacter::GetLeftHandIKTransformCS() const
 		return LeftHandToWeapon * WeaponToHandR;
 	}
 	return FTransform::Identity;
+}
+
+void APolarisBaseCharacter::ApplyWeaponRecoil()
+{
+	if (!CurrentWeapon) return;
+
+	TimeSinceLastShot = 0.0f;
+
+	float YawKick = 0.0f;
+	float PitchKick = 0.0f;
+
+	if (const UCurveVector* RecoilCurve = CurrentWeapon->GetRecoilCurve())
+	{
+		// Оцінюємо криву за індексом пострілу в черзі (0, 1, 2...)
+		const FVector CurveValue = RecoilCurve->GetVectorValue(static_cast<float>(RecoilShotIndex));
+		YawKick = CurveValue.X;
+		PitchKick = CurveValue.Y;
+	}
+	else
+	{
+		// Fallback, якщо крива ще не призначена в BP_Weapon_M4
+		YawKick = FMath::RandRange(-CurrentWeapon->GetFallbackRecoilYaw(), CurrentWeapon->GetFallbackRecoilYaw());
+		PitchKick = CurrentWeapon->GetFallbackRecoilPitch();
+	}
+
+	const float Multiplier = IsAiming() ? CurrentWeapon->GetADSRecoilMultiplier() : 1.0f;
+
+	TargetRecoil.X += YawKick * Multiplier;
+	TargetRecoil.Y += PitchKick * Multiplier;
+	RecoilShotIndex++;
 }
 
 void APolarisBaseCharacter::BeginPlay()
@@ -197,9 +231,7 @@ void APolarisBaseCharacter::StartAiming()
 		AbilitySystemComponent->SetLooseGameplayTagCount(PolarisGameplayTags::State_Aiming, 1);
 	}
 
-	bUseControllerRotationYaw = true;
-	GetCharacterMovement()->bOrientRotationToMovement = false;
-	GetCharacterMovement()->MaxWalkSpeed = 350.0f; 
+	UpdateCharacterRotationMode();
 }
 
 void APolarisBaseCharacter::StopAiming()
@@ -209,14 +241,17 @@ void APolarisBaseCharacter::StopAiming()
 		AbilitySystemComponent->SetLooseGameplayTagCount(PolarisGameplayTags::State_Aiming, 0);
 	}
 
-	bUseControllerRotationYaw = false;
-	GetCharacterMovement()->bOrientRotationToMovement = true;
-	GetCharacterMovement()->MaxWalkSpeed = 500.0f; 
+	UpdateCharacterRotationMode();
 }
 
 void APolarisBaseCharacter::StartFiring()
 {
 	if (!AbilitySystemComponent || !IsWeaponEquipped() || IsWeaponBlocked()) return;
+
+	bIsFiring = true;
+	bHipFireRotationActive = true;
+	GetWorldTimerManager().ClearTimer(HipFireRotationTimerHandle);
+	UpdateCharacterRotationMode();
 
 	FGameplayTagContainer FireTagContainer;
 	FireTagContainer.AddTag(PolarisGameplayTags::Ability_Combat_Fire);
@@ -226,6 +261,15 @@ void APolarisBaseCharacter::StartFiring()
 void APolarisBaseCharacter::StopFiring()
 {
 	if (!AbilitySystemComponent) return;
+	bIsFiring = false;
+
+	GetWorldTimerManager().SetTimer(
+		HipFireRotationTimerHandle,
+		this,
+		&APolarisBaseCharacter::OnHipFireRotationTimeout,
+		HipFireRotationHoldTime,
+		false
+	);
 
 	FGameplayTagContainer FireTagContainer;
 	FireTagContainer.AddTag(PolarisGameplayTags::Ability_Combat_Fire);
@@ -254,6 +298,10 @@ void APolarisBaseCharacter::ToggleEquipWeapon()
 	if (bIsWeaponEquipped)
 	{
 		UnequipWeapon();
+		bIsFiring = false;
+		bHipFireRotationActive = false;
+		GetWorldTimerManager().ClearTimer(HipFireRotationTimerHandle);
+		UpdateCharacterRotationMode();
 	}
 	else
 	{
@@ -388,6 +436,43 @@ void APolarisBaseCharacter::UpdateWallCollisionTrace(float DeltaTime)
 	}
 }
 
+void APolarisBaseCharacter::UpdateRecoil(float DeltaTime)
+{
+	if (!CurrentWeapon) return;
+
+	// Не витрачаємо CPU, якщо камера вже у спокої
+	if (CurrentRecoil.IsNearlyZero(0.001f) && TargetRecoil.IsNearlyZero(0.001f))
+	{
+		return;
+	}
+
+	TimeSinceLastShot += DeltaTime;
+
+	// Починаємо повернення камери, коли пауза перевищила інтервал між пострілами + невеликий буфер
+	const float RecoveryDelay = CurrentWeapon->GetTimeBetweenShots() + 0.06f;
+	const bool bIsRecovering = TimeSinceLastShot > RecoveryDelay;
+
+	if (bIsRecovering)
+	{
+		TargetRecoil = FVector2D::ZeroVector;
+		RecoilShotIndex = 0;
+	}
+
+	const float InterpSpeed = bIsRecovering
+		? CurrentWeapon->GetRecoilRecoverySpeed()
+		: CurrentWeapon->GetRecoilKickSpeed();
+
+	const FVector2D NewRecoil = FMath::Vector2DInterpTo(CurrentRecoil, TargetRecoil, DeltaTime, InterpSpeed);
+	const FVector2D RecoilDelta = NewRecoil - CurrentRecoil;
+	CurrentRecoil = NewRecoil;
+
+	if (Controller)
+	{
+		AddControllerYawInput(RecoilDelta.X);
+		AddControllerPitchInput(-RecoilDelta.Y); // Мінус піднімає камеру вгору в стандартному UE Input
+	}
+}
+
 bool APolarisBaseCharacter::IsAiming() const
 {
 	if (AbilitySystemComponent)
@@ -428,4 +513,120 @@ FRotator APolarisBaseCharacter::GetAimOffsets() const
 
 	FRotator DeltaRotation = (ControlRotation - ActorRotation).GetNormalized();
 	return DeltaRotation;
+}
+
+void APolarisBaseCharacter::UpdateCharacterRotationMode()
+{
+	const bool bOrientToCam = ShouldOrientToCamera();
+
+	// Вимикаємо жорсткий миттєвий снап камери назавжди
+	bUseControllerRotationYaw = false;
+
+	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+	{
+		MoveComp->bOrientRotationToMovement = !bOrientToCam;
+		MoveComp->bUseControllerDesiredRotation = bOrientToCam;
+
+		// В бою крутимось дуже жваво (180° за ~0.16 с), у вільному бігу — м'яко
+		MoveComp->RotationRate = bOrientToCam
+			? FRotator(0.0f, 1080.0f, 0.0f)
+			: FRotator(0.0f, 500.0f, 0.0f);
+
+		MoveComp->MaxWalkSpeed = bOrientToCam ? 350.0f : 500.0f;
+	}
+}
+
+void APolarisBaseCharacter::OnHipFireRotationTimeout()
+{
+	bHipFireRotationActive = false;
+	UpdateCharacterRotationMode();
+}
+
+void APolarisBaseCharacter::UpdateWeaponAimData(float DeltaTime)
+{
+	const bool bCanAimBarrel = IsWeaponEquipped()
+		&& !bIsEquipping
+		&& !IsWeaponBlocked()
+		&& ShouldOrientToCamera()
+		&& IsAlignedWithCamera(35.0f);
+
+	// Плавно вимикаємо доверт ствола, коли спрацьовує High Ready біля стіни
+	const float TargetAlpha = bCanAimBarrel ? FMath::Clamp(1.0f - WallProximityAlpha, 0.0f, 1.0f) : 0.0f;
+	WeaponAimAlpha = FMath::FInterpTo(WeaponAimAlpha, TargetAlpha, DeltaTime, 12.0f);
+
+	if (!CurrentWeapon || !GetMesh() || !Controller || !IsWeaponEquipped() || bIsEquipping)
+	{
+		return;
+	}
+
+	// 1. Локальний трансформ дула відносно кістки hand_r
+	const FVector MuzzleWorldLoc = CurrentWeapon->GetMuzzleLocation();
+	const FTransform MuzzleWorld(CurrentWeapon->GetMuzzleRotation(), MuzzleWorldLoc);
+	const FTransform HandRWorld = GetMesh()->GetSocketTransform(FName("hand_r"), RTS_World);
+	MuzzleRelativeToHandR = MuzzleWorld.GetRelativeTransform(HandRWorld);
+
+	// 2. Починаємо трейс від площини дула, щоб стіни за плечем/біля камери не ламали приціл
+	FVector ViewLoc;
+	FRotator ViewRot;
+	Controller->GetPlayerViewPoint(ViewLoc, ViewRot);
+	const FVector ViewForward = ViewRot.Vector();
+
+	const float TraceRange = CurrentWeapon->GetMaxRange();
+	const float CamToMuzzleDist = FMath::Max(0.0f, FVector::DotProduct(MuzzleWorldLoc - ViewLoc, ViewForward));
+
+	const FVector TraceStart = ViewLoc + (ViewForward * CamToMuzzleDist);
+	const FVector TraceEnd = ViewLoc + (ViewForward * TraceRange);
+
+	FCollisionQueryParams QueryParams;
+	QueryParams.AddIgnoredActor(this);
+	QueryParams.AddIgnoredActor(CurrentWeapon);
+
+	FHitResult Hit;
+	const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, TraceStart, TraceEnd, ECC_Visibility, QueryParams);
+
+	// Мінімальна дистанція тепер рахується попереду дула (точка ніколи не опиниться за спиною)
+	const float RawDistFromMuzzle = (bHit && !Hit.bStartPenetrating)
+		? FMath::Max(Hit.Distance, MinBarrelAimDistance)
+		: FMath::Max(TraceRange - CamToMuzzleDist, MinBarrelAimDistance);
+
+	// 3. Згладжуємо 1 / Distance: при з'їзді зі стіни у далечінь кут повертається м'яко без ривка
+	const float TargetInvDist = 1.0f / RawDistFromMuzzle;
+	SmoothedInvAimDist = FMath::FInterpTo(SmoothedInvAimDist, TargetInvDist, DeltaTime, AimConvergenceInterpSpeed);
+	const float SmoothedDistFromMuzzle = 1.0f / FMath::Max(SmoothedInvAimDist, 0.0001f);
+
+	const FVector WorldAimPoint = TraceStart + (ViewForward * SmoothedDistFromMuzzle);
+
+	// 4. Жорсткий конус обмеження кута (<= MaxBarrelAimAngleDeg) навколо ViewForward
+	const FVector PivotLoc = HandRWorld.GetLocation();
+	const FVector ToAimPoint = WorldAimPoint - PivotLoc;
+	const float DistToAim = ToAimPoint.Size();
+	FVector AimDirWS = (DistToAim > KINDA_SMALL_NUMBER) ? (ToAimPoint / DistToAim) : ViewForward;
+
+	const float CosAngle = FMath::Clamp(FVector::DotProduct(ViewForward, AimDirWS), -1.0f, 1.0f);
+	const float AngleDeg = FMath::RadiansToDegrees(FMath::Acos(CosAngle));
+
+	if (AngleDeg > MaxBarrelAimAngleDeg)
+	{
+		const FVector RotAxis = FVector::CrossProduct(ViewForward, AimDirWS).GetSafeNormal();
+		if (!RotAxis.IsNearlyZero())
+		{
+			AimDirWS = ViewForward.RotateAngleAxis(MaxBarrelAimAngleDeg, RotAxis);
+		}
+	}
+
+	const FVector ClampedWorldAimPoint = PivotLoc + (AimDirWS * FMath::Max(DistToAim, MinBarrelAimDistance));
+
+	// Переводимо в Component Space (= простір Control Rig)
+	AimTargetCS = GetMesh()->GetComponentTransform().InverseTransformPosition(ClampedWorldAimPoint);
+}
+
+bool APolarisBaseCharacter::IsAlignedWithCamera(float MaxAngleDeg) const
+{
+	if (!Controller) return true;
+
+	const float ControlYaw = Controller->GetControlRotation().Yaw;
+	const float ActorYaw = GetActorRotation().Yaw;
+	const float DeltaYaw = FMath::Abs(FMath::FindDeltaAngleDegrees(ActorYaw, ControlYaw));
+
+	return DeltaYaw <= MaxAngleDeg;
 }

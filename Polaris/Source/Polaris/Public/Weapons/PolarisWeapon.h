@@ -4,6 +4,9 @@
 #include "GameFramework/Actor.h"
 #include "PolarisWeapon.generated.h"
 
+class UCurveVector;
+class UAnimMontage;
+
 UENUM(BlueprintType)
 enum class EPolarisFireMode : uint8
 {
@@ -39,6 +42,14 @@ public:
 	FORCEINLINE float GetSpreadPerShot() const { return SpreadPerShot; }
 	FORCEINLINE float GetMaxSpread() const { return MaxSpread; }
 	FORCEINLINE float GetSpreadRecoveryRate() const { return SpreadRecoveryRate; }
+
+	FORCEINLINE UAnimMontage* GetFireAnimMontage() const { return FireAnimMontage; }
+	FORCEINLINE UCurveVector* GetRecoilCurve() const { return RecoilCurve; }
+	FORCEINLINE float GetRecoilKickSpeed() const { return RecoilKickSpeed; }
+	FORCEINLINE float GetRecoilRecoverySpeed() const { return RecoilRecoverySpeed; }
+	FORCEINLINE float GetADSRecoilMultiplier() const { return ADSRecoilMultiplier; }
+	FORCEINLINE float GetFallbackRecoilPitch() const { return FallbackRecoilPitch; }
+	FORCEINLINE float GetFallbackRecoilYaw() const { return FallbackRecoilYaw; }
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Polaris|Weapon")
 	TObjectPtr<UStaticMeshComponent> WeaponMesh;
@@ -78,4 +89,29 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Polaris|Weapon|Spread")
 	float SpreadRecoveryRate = 4.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Polaris|Weapon|Animation")
+	TObjectPtr<UAnimMontage> FireAnimMontage;
+
+	// Крива віддачі: вісь Time = номер пострілу (0..30), X = Yaw (вліво/вправо), Y = Pitch (вгору)
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Polaris|Weapon|Recoil")
+	TObjectPtr<UCurveVector> RecoilCurve;
+
+	// Швидкість підкидання камери та швидкість її повернення назад
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Polaris|Weapon|Recoil")
+	float RecoilKickSpeed = 18.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Polaris|Weapon|Recoil")
+	float RecoilRecoverySpeed = 8.0f;
+
+	// Зменшення віддачі в режимі ADS (0.65 = 65% від базової)
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Polaris|Weapon|Recoil")
+	float ADSRecoilMultiplier = 0.65f;
+
+	// Запасні значення, щоб віддача працювала ще до створення UCurveVector
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Polaris|Weapon|Recoil")
+	float FallbackRecoilPitch = 0.45f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Polaris|Weapon|Recoil")
+	float FallbackRecoilYaw = 0.15f;
 };

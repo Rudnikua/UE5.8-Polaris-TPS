@@ -48,6 +48,22 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Polaris|Combat|Weapon", meta = (BlueprintThreadSafe))
 	FTransform GetLeftHandIKTransformCS() const;
+
+	void ApplyWeaponRecoil();
+
+	UFUNCTION(BlueprintPure, BlueprintCallable, Category = "Polaris|Combat", meta = (BlueprintThreadSafe))
+	bool ShouldOrientToCamera() const { return IsAiming() || bIsFiring || bHipFireRotationActive; }
+
+	UFUNCTION(BlueprintPure, Category = "Polaris|Animation", meta = (BlueprintThreadSafe))
+	FVector GetAimTargetCS() const { return AimTargetCS; }
+
+	UFUNCTION(BlueprintPure, Category = "Polaris|Animation", meta = (BlueprintThreadSafe))
+	FTransform GetMuzzleRelativeToHandR() const { return MuzzleRelativeToHandR; }
+
+	UFUNCTION(BlueprintPure, Category = "Polaris|Animation", meta = (BlueprintThreadSafe))
+	float GetWeaponAimAlpha() const { return WeaponAimAlpha; }
+
+	bool IsAlignedWithCamera(float MaxAngleDeg = 60.0f) const;
 protected:
 	virtual void BeginPlay() override;
 
@@ -69,6 +85,13 @@ protected:
 	void OnEquipMontageEnded(UAnimMontage* Montage, bool bInterrupted);
 
 	void UpdateWallCollisionTrace(float DeltaTime);
+
+	void UpdateRecoil(float DeltaTime);
+
+	FVector2D TargetRecoil = FVector2D::ZeroVector;
+	FVector2D CurrentRecoil = FVector2D::ZeroVector;
+	int32 RecoilShotIndex = 0;
+	float TimeSinceLastShot = 0.0f;
 
 	UFUNCTION(BlueprintPure, Category = "Polaris|Combat")
 	bool IsAiming() const;
@@ -190,4 +213,31 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Polaris|Combat|Weapon")
 	bool bIsEquipping = false;
+
+	void UpdateCharacterRotationMode();
+	void OnHipFireRotationTimeout();
+
+	void UpdateWeaponAimData(float DeltaTime);
+
+	bool bIsFiring = false;
+	bool bHipFireRotationActive = false;
+	FTimerHandle HipFireRotationTimerHandle;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Polaris|Combat")
+	float HipFireRotationHoldTime = 0.75f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Polaris|Combat")
+	float MinBarrelAimDistance = 200.0f;
+
+	FVector AimTargetCS = FVector(1000.0f, 0.0f, 0.0f);
+	FTransform MuzzleRelativeToHandR = FTransform::Identity;
+	float WeaponAimAlpha = 0.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Polaris|Combat")
+	float MaxBarrelAimAngleDeg = 20.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Polaris|Combat")
+	float AimConvergenceInterpSpeed = 10.0f;
+
+	float SmoothedInvAimDist = 0.0001f;
 };
