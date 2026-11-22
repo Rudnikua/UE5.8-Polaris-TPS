@@ -11,6 +11,9 @@ namespace PolarisGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_Equipped_Rifle, "State.Equipped.Rifle", "Character has a rifle equipped in hands");
 
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Combat_Fire, "Ability.Combat.Fire", "Ability to fire a weapon");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Combat_Reload, "Ability.Combat.Reload", "Ability to reload a weapon");
 
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Data_Damage, "Data.Damage", "Gameplay effect data tag for damage");
+
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Montage_ReloadCommit, "Event.Montage.ReloadCommit", "Event triggered when reload montage is committed");
 }

@@ -100,7 +100,11 @@ void APolarisBaseCharacter::AttachWeaponToHand()
 
 bool APolarisBaseCharacter::ShouldUseLeftHandIK() const
 {
-	return bIsWeaponEquipped && !bIsEquipping && CurrentWeapon != nullptr && OverlayState == EPolarisOverlayState::Rifle;
+	return bIsWeaponEquipped
+		&& !bIsEquipping
+		&& !IsReloading()
+		&& CurrentWeapon != nullptr 
+		&& OverlayState == EPolarisOverlayState::Rifle;
 }
 
 FTransform APolarisBaseCharacter::GetLeftHandIKTransformCS() const
@@ -191,6 +195,8 @@ void APolarisBaseCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInp
 
 		EnhancedInputComponent->BindAction(FireAction, ETriggerEvent::Started, this, &APolarisBaseCharacter::StartFiring);
 		EnhancedInputComponent->BindAction(FireAction, ETriggerEvent::Completed, this, &APolarisBaseCharacter::StopFiring);
+
+		EnhancedInputComponent->BindAction(ReloadAction, ETriggerEvent::Started, this, &APolarisBaseCharacter::StartReloading);
 	}
 }
 
@@ -224,7 +230,7 @@ void APolarisBaseCharacter::Look(const FInputActionValue& Value)
 
 void APolarisBaseCharacter::StartAiming()
 {
-	if (!IsWeaponEquipped()) return;
+	if (!IsWeaponEquipped() || IsReloading()) return;
 
 	if (AbilitySystemComponent)
 	{
@@ -246,7 +252,7 @@ void APolarisBaseCharacter::StopAiming()
 
 void APolarisBaseCharacter::StartFiring()
 {
-	if (!AbilitySystemComponent || !IsWeaponEquipped() || IsWeaponBlocked()) return;
+	if (!AbilitySystemComponent || !IsWeaponEquipped() || IsWeaponBlocked() || IsReloading()) return;
 
 	bIsFiring = true;
 	bHipFireRotationActive = true;
@@ -274,6 +280,15 @@ void APolarisBaseCharacter::StopFiring()
 	FGameplayTagContainer FireTagContainer;
 	FireTagContainer.AddTag(PolarisGameplayTags::Ability_Combat_Fire);
 	AbilitySystemComponent->CancelAbilities(&FireTagContainer);
+}
+
+void APolarisBaseCharacter::StartReloading()
+{
+	if (!AbilitySystemComponent || !IsWeaponEquipped() || IsReloading()) return;
+
+	FGameplayTagContainer ReloadTagContainer;
+	ReloadTagContainer.AddTag(PolarisGameplayTags::Ability_Combat_Reload);
+	AbilitySystemComponent->TryActivateAbilitiesByTag(ReloadTagContainer);
 }
 
 void APolarisBaseCharacter::SpawnDefaultWeapon()
@@ -347,6 +362,13 @@ void APolarisBaseCharacter::UnequipWeapon()
 		FAttachmentTransformRules::SnapToTargetNotIncludingScale,
 		WeaponHolsterSocketName
 	);
+
+	if (AbilitySystemComponent && IsReloading())
+	{
+		FGameplayTagContainer ReloadTagContainer;
+		ReloadTagContainer.AddTag(PolarisGameplayTags::Ability_Combat_Reload);
+		AbilitySystemComponent->CancelAbilities(&ReloadTagContainer);
+	}
 }
 
 void APolarisBaseCharacter::OnEquipMontageEnded(UAnimMontage* Montage, bool bInterrupted)
@@ -440,7 +462,6 @@ void APolarisBaseCharacter::UpdateRecoil(float DeltaTime)
 {
 	if (!CurrentWeapon) return;
 
-	// Не витрачаємо CPU, якщо камера вже у спокої
 	if (CurrentRecoil.IsNearlyZero(0.001f) && TargetRecoil.IsNearlyZero(0.001f))
 	{
 		return;
@@ -448,7 +469,6 @@ void APolarisBaseCharacter::UpdateRecoil(float DeltaTime)
 
 	TimeSinceLastShot += DeltaTime;
 
-	// Починаємо повернення камери, коли пауза перевищила інтервал між пострілами + невеликий буфер
 	const float RecoveryDelay = CurrentWeapon->GetTimeBetweenShots() + 0.06f;
 	const bool bIsRecovering = TimeSinceLastShot > RecoveryDelay;
 
@@ -519,7 +539,6 @@ void APolarisBaseCharacter::UpdateCharacterRotationMode()
 {
 	const bool bOrientToCam = ShouldOrientToCamera();
 
-	// Вимикаємо жорсткий миттєвий снап камери назавжди
 	bUseControllerRotationYaw = false;
 
 	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
@@ -527,7 +546,6 @@ void APolarisBaseCharacter::UpdateCharacterRotationMode()
 		MoveComp->bOrientRotationToMovement = !bOrientToCam;
 		MoveComp->bUseControllerDesiredRotation = bOrientToCam;
 
-		// В бою крутимось дуже жваво (180° за ~0.16 с), у вільному бігу — м'яко
 		MoveComp->RotationRate = bOrientToCam
 			? FRotator(0.0f, 1080.0f, 0.0f)
 			: FRotator(0.0f, 500.0f, 0.0f);
@@ -546,11 +564,11 @@ void APolarisBaseCharacter::UpdateWeaponAimData(float DeltaTime)
 {
 	const bool bCanAimBarrel = IsWeaponEquipped()
 		&& !bIsEquipping
+		&& !IsReloading()
 		&& !IsWeaponBlocked()
 		&& ShouldOrientToCamera()
 		&& IsAlignedWithCamera(35.0f);
 
-	// Плавно вимикаємо доверт ствола, коли спрацьовує High Ready біля стіни
 	const float TargetAlpha = bCanAimBarrel ? FMath::Clamp(1.0f - WallProximityAlpha, 0.0f, 1.0f) : 0.0f;
 	WeaponAimAlpha = FMath::FInterpTo(WeaponAimAlpha, TargetAlpha, DeltaTime, 12.0f);
 
@@ -559,13 +577,11 @@ void APolarisBaseCharacter::UpdateWeaponAimData(float DeltaTime)
 		return;
 	}
 
-	// 1. Локальний трансформ дула відносно кістки hand_r
 	const FVector MuzzleWorldLoc = CurrentWeapon->GetMuzzleLocation();
 	const FTransform MuzzleWorld(CurrentWeapon->GetMuzzleRotation(), MuzzleWorldLoc);
 	const FTransform HandRWorld = GetMesh()->GetSocketTransform(FName("hand_r"), RTS_World);
 	MuzzleRelativeToHandR = MuzzleWorld.GetRelativeTransform(HandRWorld);
 
-	// 2. Починаємо трейс від площини дула, щоб стіни за плечем/біля камери не ламали приціл
 	FVector ViewLoc;
 	FRotator ViewRot;
 	Controller->GetPlayerViewPoint(ViewLoc, ViewRot);
@@ -584,19 +600,16 @@ void APolarisBaseCharacter::UpdateWeaponAimData(float DeltaTime)
 	FHitResult Hit;
 	const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, TraceStart, TraceEnd, ECC_Visibility, QueryParams);
 
-	// Мінімальна дистанція тепер рахується попереду дула (точка ніколи не опиниться за спиною)
 	const float RawDistFromMuzzle = (bHit && !Hit.bStartPenetrating)
 		? FMath::Max(Hit.Distance, MinBarrelAimDistance)
 		: FMath::Max(TraceRange - CamToMuzzleDist, MinBarrelAimDistance);
 
-	// 3. Згладжуємо 1 / Distance: при з'їзді зі стіни у далечінь кут повертається м'яко без ривка
 	const float TargetInvDist = 1.0f / RawDistFromMuzzle;
 	SmoothedInvAimDist = FMath::FInterpTo(SmoothedInvAimDist, TargetInvDist, DeltaTime, AimConvergenceInterpSpeed);
 	const float SmoothedDistFromMuzzle = 1.0f / FMath::Max(SmoothedInvAimDist, 0.0001f);
 
 	const FVector WorldAimPoint = TraceStart + (ViewForward * SmoothedDistFromMuzzle);
 
-	// 4. Жорсткий конус обмеження кута (<= MaxBarrelAimAngleDeg) навколо ViewForward
 	const FVector PivotLoc = HandRWorld.GetLocation();
 	const FVector ToAimPoint = WorldAimPoint - PivotLoc;
 	const float DistToAim = ToAimPoint.Size();
@@ -616,7 +629,6 @@ void APolarisBaseCharacter::UpdateWeaponAimData(float DeltaTime)
 
 	const FVector ClampedWorldAimPoint = PivotLoc + (AimDirWS * FMath::Max(DistToAim, MinBarrelAimDistance));
 
-	// Переводимо в Component Space (= простір Control Rig)
 	AimTargetCS = GetMesh()->GetComponentTransform().InverseTransformPosition(ClampedWorldAimPoint);
 }
 
@@ -629,4 +641,13 @@ bool APolarisBaseCharacter::IsAlignedWithCamera(float MaxAngleDeg) const
 	const float DeltaYaw = FMath::Abs(FMath::FindDeltaAngleDegrees(ActorYaw, ControlYaw));
 
 	return DeltaYaw <= MaxAngleDeg;
+}
+
+bool APolarisBaseCharacter::IsReloading() const
+{
+	if (AbilitySystemComponent)
+	{
+		return AbilitySystemComponent->HasMatchingGameplayTag(PolarisGameplayTags::State_Action_Reloading);
+	}
+	return false;
 }

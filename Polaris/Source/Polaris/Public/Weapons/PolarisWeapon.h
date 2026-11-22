@@ -44,6 +44,8 @@ public:
 	FORCEINLINE float GetSpreadRecoveryRate() const { return SpreadRecoveryRate; }
 
 	FORCEINLINE UAnimMontage* GetFireAnimMontage() const { return FireAnimMontage; }
+	FORCEINLINE UAnimMontage* GetReloadAnimMontage() const { return ReloadAnimMontage; }
+
 	FORCEINLINE UCurveVector* GetRecoilCurve() const { return RecoilCurve; }
 	FORCEINLINE float GetRecoilKickSpeed() const { return RecoilKickSpeed; }
 	FORCEINLINE float GetRecoilRecoverySpeed() const { return RecoilRecoverySpeed; }
@@ -92,6 +94,9 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Polaris|Weapon|Animation")
 	TObjectPtr<UAnimMontage> FireAnimMontage;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Polaris|Weapon|Animation")
+	TObjectPtr<UAnimMontage> ReloadAnimMontage;
 
 	// Крива віддачі: вісь Time = номер пострілу (0..30), X = Yaw (вліво/вправо), Y = Pitch (вгору)
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Polaris|Weapon|Recoil")

@@ -64,6 +64,11 @@ public:
 	float GetWeaponAimAlpha() const { return WeaponAimAlpha; }
 
 	bool IsAlignedWithCamera(float MaxAngleDeg = 60.0f) const;
+
+	UFUNCTION(BlueprintPure, Category = "Polaris|Combat", meta = (BlueprintThreadSafe))
+	bool IsReloading() const;
+
+	void StopAiming();
 protected:
 	virtual void BeginPlay() override;
 
@@ -74,9 +79,9 @@ protected:
 	void Move(const FInputActionValue& Value);
 	void Look(const FInputActionValue& Value);
 	void StartAiming();
-	void StopAiming();
 	void StartFiring();
 	void StopFiring();
+	void StartReloading();
 
 	void SpawnDefaultWeapon();
 	void ToggleEquipWeapon();
@@ -128,6 +133,9 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Polaris|Input")
 	TObjectPtr<UInputAction> FireAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Polaris|Input")
+	TObjectPtr<UInputAction> ReloadAction;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Polaris|Combat")
 	EPolarisOverlayState OverlayState = EPolarisOverlayState::Unarmed;

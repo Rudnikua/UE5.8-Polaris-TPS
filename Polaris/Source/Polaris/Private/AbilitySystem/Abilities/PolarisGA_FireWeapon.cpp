@@ -17,7 +17,10 @@ UPolarisGA_FireWeapon::UPolarisGA_FireWeapon()
 	AssetTags.AddTag(PolarisGameplayTags::Ability_Combat_Fire);
 	SetAssetTags(AssetTags);
 
+	ActivationOwnedTags.AddTag(PolarisGameplayTags::State_Action_Firing);
+
 	ActivationBlockedTags.AddTag(PolarisGameplayTags::State_WeaponBlocked);
+	ActivationBlockedTags.AddTag(PolarisGameplayTags::State_Action_Reloading);
 }
 
 bool UPolarisGA_FireWeapon::CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayTagContainer* SourceTags, const FGameplayTagContainer* TargetTags, FGameplayTagContainer* OptionalRelevantTags) const
