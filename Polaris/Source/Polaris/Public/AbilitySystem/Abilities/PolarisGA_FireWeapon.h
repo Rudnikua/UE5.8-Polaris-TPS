@@ -31,6 +31,9 @@ protected:
 
 	void ConsumeAmmoAndExpandSpread(APolarisBaseCharacter* Character, const APolarisWeapon* Weapon);
 
+	void SpawnMuzzleEffects(const APolarisWeapon* Weapon) const;
+	void SpawnImpactEffects(const FHitResult& HitResult, const APolarisWeapon* Weapon) const;
+
 	UFUNCTION()
 	void OnFireDelayFinished();
 

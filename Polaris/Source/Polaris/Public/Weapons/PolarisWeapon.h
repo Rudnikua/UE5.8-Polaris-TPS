@@ -6,6 +6,9 @@
 
 class UCurveVector;
 class UAnimMontage;
+class UNiagaraSystem;
+class USoundBase;
+class UPolarisImpactDataAsset;
 
 UENUM(BlueprintType)
 enum class EPolarisFireMode : uint8
@@ -52,6 +55,12 @@ public:
 	FORCEINLINE float GetADSRecoilMultiplier() const { return ADSRecoilMultiplier; }
 	FORCEINLINE float GetFallbackRecoilPitch() const { return FallbackRecoilPitch; }
 	FORCEINLINE float GetFallbackRecoilYaw() const { return FallbackRecoilYaw; }
+
+	FORCEINLINE UStaticMeshComponent* GetWeaponMesh() const { return WeaponMesh; }
+	FORCEINLINE FName GetMuzzleSocketName() const { return MuzzleSocketName; }
+	FORCEINLINE UNiagaraSystem* GetMuzzleFlashVFX() const { return MuzzleFlashVFX; }
+	FORCEINLINE USoundBase* GetFireSound() const { return FireSound; }
+	FORCEINLINE UPolarisImpactDataAsset* GetImpactData() const { return ImpactData; }
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Polaris|Weapon")
 	TObjectPtr<UStaticMeshComponent> WeaponMesh;
@@ -61,6 +70,15 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Polaris|Weapon|Sockets")
 	FName LeftHandIKSocketName = FName("LeftHandIK");
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Polaris|Weapon|FX")
+	TObjectPtr<UNiagaraSystem> MuzzleFlashVFX;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Polaris|Weapon|FX")
+	TObjectPtr<USoundBase> FireSound;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Polaris|Weapon|FX")
+	TObjectPtr<UPolarisImpactDataAsset> ImpactData;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Polaris|Weapon|Stats")
 	EPolarisFireMode FireMode = EPolarisFireMode::FullAuto;

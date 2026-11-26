@@ -8,6 +8,10 @@
 #include "Weapons/PolarisWeapon.h"
 #include "DrawDebugHelpers.h"
 #include "Animation/AnimInstance.h"
+#include "Data/PolarisImpactDataAsset.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
+#include "NiagaraFunctionLibrary.h"
+#include "Kismet/GameplayStatics.h"
 
 UPolarisGA_FireWeapon::UPolarisGA_FireWeapon()
 {
@@ -84,6 +88,7 @@ void UPolarisGA_FireWeapon::FireShot()
 		const float FinalDamage = CalculateFalloffDamage(CombatAttr->GetBaseDamage(), HitDistance, Weapon);
 
 		ApplyDamageToTarget(FinalHit, FinalDamage);
+		SpawnImpactEffects(FinalHit, Weapon);
 
 		if (bDrawDebugTrace)
 		{
@@ -95,6 +100,7 @@ void UPolarisGA_FireWeapon::FireShot()
 	ConsumeAmmoAndExpandSpread(Character, Weapon);
 
 	Character->ApplyWeaponRecoil();
+	SpawnMuzzleEffects(Weapon);
 
 	if (UAnimMontage* FireMontage = Weapon->GetFireAnimMontage())
 	{
@@ -212,6 +218,67 @@ void UPolarisGA_FireWeapon::ConsumeAmmoAndExpandSpread(APolarisBaseCharacter* Ch
 	const float SpreadAdd = bAiming ? (Weapon->GetSpreadPerShot() * 0.5f) : Weapon->GetSpreadPerShot();
 	const float NewSpread = FMath::Clamp(CombatAttr->GetWeaponSpread() + SpreadAdd, 0.0f, Weapon->GetMaxSpread());
 	CombatAttr->SetWeaponSpread(NewSpread);
+}
+
+void UPolarisGA_FireWeapon::SpawnMuzzleEffects(const APolarisWeapon* Weapon) const
+{
+	if (!Weapon) return;
+
+	if (UNiagaraSystem* MuzzleVFX = Weapon->GetMuzzleFlashVFX())
+	{
+		if (UStaticMeshComponent* Mesh = Weapon->GetWeaponMesh())
+		{
+			UNiagaraFunctionLibrary::SpawnSystemAttached(
+				MuzzleVFX,
+				Mesh,
+				Weapon->GetMuzzleSocketName(),
+				FVector::ZeroVector,
+				FRotator::ZeroRotator,
+				EAttachLocation::SnapToTarget,
+				true
+			);
+		}
+	}
+
+	if (USoundBase* FireSound = Weapon->GetFireSound())
+	{
+		UGameplayStatics::PlaySoundAtLocation(GetWorld(), FireSound, Weapon->GetMuzzleLocation());
+	}
+}
+
+void UPolarisGA_FireWeapon::SpawnImpactEffects(const FHitResult & HitResult, const APolarisWeapon * Weapon) const
+{
+	UWorld* World = GetWorld();
+	if (!World || !Weapon) return;
+
+	const EPhysicalSurface SurfaceType = UPhysicalMaterial::DetermineSurfaceType(HitResult.PhysMaterial.Get());
+
+	if (bDrawDebugTrace)
+	{
+		const FString SurfaceName = StaticEnum<EPhysicalSurface>()->GetDisplayNameTextByValue(SurfaceType).ToString();
+		UE_LOG(LogTemp, Log, TEXT("[GA_FireWeapon] Surface detected: %s"), *SurfaceName);
+	}
+
+	const UPolarisImpactDataAsset* ImpactData = Weapon->GetImpactData();
+	if (!ImpactData) return;
+
+	const FPolarisSurfaceImpact& ImpactFX = ImpactData->GetImpactForSurface(SurfaceType);
+
+	if (ImpactFX.ImpactVFX)
+	{
+		const FRotator ImpactRotation = HitResult.ImpactNormal.Rotation();
+		UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+			World,
+			ImpactFX.ImpactVFX,
+			HitResult.ImpactPoint,
+			ImpactRotation
+		);
+	}
+
+	if (ImpactFX.ImpactSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(World, ImpactFX.ImpactSound, HitResult.ImpactPoint);
+	}
 }
 
 void UPolarisGA_FireWeapon::OnFireDelayFinished()

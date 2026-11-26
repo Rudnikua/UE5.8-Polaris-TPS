@@ -11,7 +11,8 @@ public class Polaris : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", 
 			"PoseSearch", "MotionTrajectory", 
 			"GameplayAbilities", "GameplayTags", "GameplayTasks", 
-			"AIModule", "StateTreeModule", "GameplayStateTreeModule" });
+			"AIModule", "StateTreeModule", "GameplayStateTreeModule",
+			"Niagara", "PhysicsCore"});
 
 		PrivateDependencyModuleNames.AddRange(new string[] {  });
 
