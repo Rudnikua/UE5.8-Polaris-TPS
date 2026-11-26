@@ -5,6 +5,7 @@
 #include "AbilitySystem/PolarisCombatAttributeSet.h"
 #include "AbilitySystem/PolarisGameplayTags.h"
 #include "Characters/PolarisBaseCharacter.h"
+#include "Components/PolarisCombatComponent.h"
 #include "Weapons/PolarisWeapon.h"
 #include "DrawDebugHelpers.h"
 #include "Animation/AnimInstance.h"
@@ -35,7 +36,8 @@ bool UPolarisGA_FireWeapon::CanActivateAbility(const FGameplayAbilitySpecHandle 
 	}
 
 	const APolarisBaseCharacter* Character = Cast<APolarisBaseCharacter>(ActorInfo ? ActorInfo->AvatarActor.Get() : nullptr);
-	if (!Character || !Character->IsWeaponEquipped())
+	const UPolarisCombatComponent* CombatComp = Character ? Character->GetCombatComponent() : nullptr;
+	if (!CombatComp || !CombatComp->IsWeaponEquipped())
 	{
 		return false;
 	}
@@ -58,10 +60,11 @@ void UPolarisGA_FireWeapon::ActivateAbility(const FGameplayAbilitySpecHandle Han
 void UPolarisGA_FireWeapon::FireShot()
 {
 	APolarisBaseCharacter* Character = Cast<APolarisBaseCharacter>(GetAvatarActorFromActorInfo());
-	APolarisWeapon* Weapon = Character ? Character->GetCurrentWeapon() : nullptr;
+	UPolarisCombatComponent* CombatComp = Character ? Character->GetCombatComponent() : nullptr;
+	APolarisWeapon* Weapon = CombatComp ? CombatComp->GetCurrentWeapon() : nullptr;
 	UPolarisCombatAttributeSet* CombatAttr = Character ? Character->GetCombatAttributeSet() : nullptr;
 
-	if (!Character || !Weapon || !CombatAttr || !Character->IsWeaponEquipped() || CombatAttr->GetMagazineAmmo() <= 0.0f)
+	if (!Character || !CombatComp || !Weapon || !CombatAttr || !CombatComp->IsWeaponEquipped() || CombatAttr->GetMagazineAmmo() <= 0.0f)
 	{
 		EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
 		return;

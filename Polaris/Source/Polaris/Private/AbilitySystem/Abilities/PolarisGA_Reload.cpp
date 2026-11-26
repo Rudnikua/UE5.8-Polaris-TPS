@@ -4,6 +4,7 @@
 #include "AbilitySystem/PolarisCombatAttributeSet.h"
 #include "AbilitySystem/PolarisGameplayTags.h"
 #include "Characters/PolarisBaseCharacter.h"
+#include "Components/PolarisCombatComponent.h"
 #include "Weapons/PolarisWeapon.h"
 
 UPolarisGA_Reload::UPolarisGA_Reload()
@@ -34,7 +35,8 @@ bool UPolarisGA_Reload::CanActivateAbility(
 	}
 
 	const APolarisBaseCharacter* Character = Cast<APolarisBaseCharacter>(ActorInfo ? ActorInfo->AvatarActor.Get() : nullptr);
-	if (!Character || !Character->IsWeaponEquipped())
+	const UPolarisCombatComponent* CombatComp = Character ? Character->GetCombatComponent() : nullptr;
+	if (!CombatComp || !CombatComp->IsWeaponEquipped())
 	{
 		return false;
 	}
@@ -66,15 +68,16 @@ void UPolarisGA_Reload::ActivateAbility(
 	bAmmoCommitted = false;
 
 	APolarisBaseCharacter* Character = Cast<APolarisBaseCharacter>(GetAvatarActorFromActorInfo());
-	APolarisWeapon* Weapon = Character ? Character->GetCurrentWeapon() : nullptr;
+	UPolarisCombatComponent* CombatComp = Character ? Character->GetCombatComponent() : nullptr;
+	APolarisWeapon* Weapon = CombatComp ? CombatComp->GetCurrentWeapon() : nullptr;
 
-	if (!Character || !Weapon)
+	if (!Character || !CombatComp || !Weapon)
 	{
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
 		return;
 	}
 
-	Character->StopAiming();
+	CombatComp->StopAiming();
 
 	UAnimMontage* ReloadMontage = Weapon->GetReloadAnimMontage();
 	if (!ReloadMontage)
