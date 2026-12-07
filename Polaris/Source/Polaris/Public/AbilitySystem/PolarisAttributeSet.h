@@ -31,6 +31,14 @@ public:
 	FGameplayAttributeData MaxHealth;
 	ATTRIBUTE_ACCESSORS(UPolarisAttributeSet, MaxHealth);
 
+	UPROPERTY(BlueprintReadOnly, Category = "Polaris|Attributes|Shield")
+	FGameplayAttributeData Shield;
+	ATTRIBUTE_ACCESSORS(UPolarisAttributeSet, Shield);
+
+	UPROPERTY(BlueprintReadOnly, Category = "Polaris|Attributes|Shield")
+	FGameplayAttributeData MaxShield;
+	ATTRIBUTE_ACCESSORS(UPolarisAttributeSet, MaxShield);
+
 	UPROPERTY(BlueprintReadOnly, Category = "Attributes|Stamina")
 	FGameplayAttributeData Stamina;
 	ATTRIBUTE_ACCESSORS(UPolarisAttributeSet, Stamina);
@@ -38,4 +46,12 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Attributes|Stamina")
 	FGameplayAttributeData MaxStamina;
 	ATTRIBUTE_ACCESSORS(UPolarisAttributeSet, MaxStamina);
+
+	UPROPERTY(BlueprintReadOnly, Category = "Polaris|Attributes|Movement")
+	FGameplayAttributeData MoveSpeedMultiplier;
+	ATTRIBUTE_ACCESSORS(UPolarisAttributeSet, MoveSpeedMultiplier);
+
+	UPROPERTY(BlueprintReadOnly, Category = "Polaris|Attributes|Meta")
+	FGameplayAttributeData IncomingDamage;
+	ATTRIBUTE_ACCESSORS(UPolarisAttributeSet, IncomingDamage);
 };

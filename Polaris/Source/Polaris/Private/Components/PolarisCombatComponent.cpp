@@ -19,6 +19,12 @@ void UPolarisCombatComponent::BeginPlay()
 
 	OwnerCharacter = Cast<APolarisBaseCharacter>(GetOwner());
 	SpawnDefaultWeapon();
+
+	if (UAbilitySystemComponent* ASC = OwnerCharacter ? OwnerCharacter->GetAbilitySystemComponent() : nullptr)
+	{
+		ASC->RegisterGameplayTagEvent(PolarisGameplayTags::State_Block_Aim, EGameplayTagEventType::NewOrRemoved)
+			.AddUObject(this, &UPolarisCombatComponent::OnBlockAimTagChanged);
+	}
 }
 
 void UPolarisCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -148,10 +154,10 @@ void UPolarisCombatComponent::StartAiming()
 {
 	if (!OwnerCharacter || !IsWeaponEquipped() || OwnerCharacter->IsReloading()) return;
 
-	if (UAbilitySystemComponent* ASC = OwnerCharacter->GetAbilitySystemComponent())
-	{
-		ASC->SetLooseGameplayTagCount(PolarisGameplayTags::State_Aiming, 1);
-	}
+	UAbilitySystemComponent* ASC = OwnerCharacter->GetAbilitySystemComponent();
+	if (!ASC || ASC->HasMatchingGameplayTag(PolarisGameplayTags::State_Block_Aim)) return;
+
+	ASC->SetLooseGameplayTagCount(PolarisGameplayTags::State_Aiming, 1);
 
 	OwnerCharacter->UpdateCharacterRotationMode();
 }
@@ -173,7 +179,7 @@ void UPolarisCombatComponent::StartFiring()
 	if (!OwnerCharacter || !IsWeaponEquipped() || OwnerCharacter->IsWeaponBlocked() || OwnerCharacter->IsReloading()) return;
 
 	UAbilitySystemComponent* ASC = OwnerCharacter->GetAbilitySystemComponent();
-	if (!ASC) return;
+	if (!ASC || ASC->HasMatchingGameplayTag(PolarisGameplayTags::State_Block_Fire)) return;
 
 	bIsFiring = true;
 	bHipFireRotationActive = true;
@@ -219,12 +225,12 @@ void UPolarisCombatComponent::StartReloading()
 {
 	if (!OwnerCharacter || !IsWeaponEquipped() || OwnerCharacter->IsReloading()) return;
 
-	if (UAbilitySystemComponent* ASC = OwnerCharacter->GetAbilitySystemComponent())
-	{
-		FGameplayTagContainer ReloadTagContainer;
-		ReloadTagContainer.AddTag(PolarisGameplayTags::Ability_Combat_Reload);
-		ASC->TryActivateAbilitiesByTag(ReloadTagContainer);
-	}
+	UAbilitySystemComponent* ASC = OwnerCharacter->GetAbilitySystemComponent();
+	if (!ASC || ASC->HasMatchingGameplayTag(PolarisGameplayTags::State_Block_Reload)) return;
+
+	FGameplayTagContainer ReloadTagContainer;
+	ReloadTagContainer.AddTag(PolarisGameplayTags::Ability_Combat_Reload);
+	ASC->TryActivateAbilitiesByTag(ReloadTagContainer);
 }
 
 void UPolarisCombatComponent::OnHipFireRotationTimeout()
@@ -234,6 +240,14 @@ void UPolarisCombatComponent::OnHipFireRotationTimeout()
 	if (OwnerCharacter)
 	{
 		OwnerCharacter->UpdateCharacterRotationMode();
+	}
+}
+
+void UPolarisCombatComponent::OnBlockAimTagChanged(const FGameplayTag CallbackTag, int32 NewCount)
+{
+	if (NewCount > 0 && OwnerCharacter && OwnerCharacter->IsAiming())
+	{
+		StopAiming();
 	}
 }
 

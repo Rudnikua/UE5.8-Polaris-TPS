@@ -11,6 +11,8 @@ class UPolarisAttributeSet;
 class UPolarisCombatAttributeSet;
 class UPolarisCombatComponent;
 class UGameplayAbility;
+class UGameplayEffect;
+struct FOnAttributeChangeData;
 
 UCLASS(Abstract)
 class POLARIS_API APolarisBaseCharacter : public ACharacter, public IAbilitySystemInterface
@@ -23,13 +25,10 @@ public:
 	/** IAbilitySystemInterface */
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 
-	/** Оновлює режим повороту та швидкість руху залежно від бойового стану */
 	void UpdateCharacterRotationMode();
 
-	/** Поліморфний хук віддачі: перевизначається в APolarisPlayerCharacter для камери */
 	virtual void ApplyWeaponRecoil() {}
 
-	/** Повертає true, якщо корпус розвернутий у бік ControlRotation у межах MaxAngleDeg */
 	bool IsAlignedWithCamera(float MaxAngleDeg = 60.0f) const;
 
 protected:
@@ -53,9 +52,14 @@ protected:
 
 private:
 	void GiveStartupAbilities();
+	void ApplyStartupEffects();
+	void OnMoveSpeedMultiplierChanged(const FOnAttributeChangeData& Data);
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Polaris|GAS", meta = (AllowPrivateAccess = "true"))
 	TArray<TSubclassOf<UGameplayAbility>> StartupAbilities;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Polaris|GAS", meta = (AllowPrivateAccess = "true"))
+	TArray<TSubclassOf<UGameplayEffect>> StartupEffects;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Polaris|Movement")
 	float DefaultWalkSpeed = 500.0f;
@@ -68,6 +72,8 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Polaris|Movement")
 	float CombatRotationRateYaw = 1080.0f;
+
+	bool bGASInitialized = false;
 
 public:
 	/** C++ Inline Getters & Setters */
@@ -86,6 +92,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Polaris|Combat", meta = (BlueprintThreadSafe))
 	bool IsWeaponBlocked() const;
+
+	UFUNCTION(BlueprintPure, Category = "Polaris|Movement", meta = (BlueprintThreadSafe))
+	bool IsDashing() const;
 
 	UFUNCTION(BlueprintPure, Category = "Polaris|Combat", meta = (BlueprintThreadSafe))
 	bool ShouldOrientToCamera() const;

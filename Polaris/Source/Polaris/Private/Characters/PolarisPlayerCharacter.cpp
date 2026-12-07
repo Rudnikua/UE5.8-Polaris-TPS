@@ -7,6 +7,10 @@
 #include "Components/PolarisCombatComponent.h"
 #include "Weapons/PolarisWeapon.h"
 #include "Curves/CurveVector.h"
+#include "AbilitySystemComponent.h"
+#include "GameplayEffect.h"
+#include "AbilitySystem/PolarisAttributeSet.h"
+#include "AbilitySystem/PolarisGameplayTags.h"
 
 APolarisPlayerCharacter::APolarisPlayerCharacter()
 {
@@ -65,6 +69,10 @@ void APolarisPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerI
 		EnhancedInputComponent->BindAction(FireAction, ETriggerEvent::Completed, this, &APolarisPlayerCharacter::Input_StopFiring);
 
 		EnhancedInputComponent->BindAction(ReloadAction, ETriggerEvent::Started, this, &APolarisPlayerCharacter::Input_StartReloading);
+
+		EnhancedInputComponent->BindAction(DashAction, ETriggerEvent::Started, this, &APolarisPlayerCharacter::Input_Dash);
+
+		EnhancedInputComponent->BindAction(OverloadShieldAction, ETriggerEvent::Started, this, &APolarisPlayerCharacter::Input_OverloadShield);
 	}
 }
 
@@ -95,6 +103,46 @@ void APolarisPlayerCharacter::ApplyWeaponRecoil()
 	TargetRecoil.X += YawKick * Multiplier;
 	TargetRecoil.Y += PitchKick * Multiplier;
 	RecoilShotIndex++;
+}
+
+void APolarisPlayerCharacter::TestSelfDamage(float DamageAmount)
+{
+#if !UE_BUILD_SHIPPING
+	if (!AbilitySystemComponent || DamageAmount <= 0.0f) return;
+
+	UGameplayEffect* DamageGE = NewObject<UGameplayEffect>(GetTransientPackage());
+	DamageGE->DurationPolicy = EGameplayEffectDurationType::Instant;
+
+	FGameplayModifierInfo& Modifier = DamageGE->Modifiers.AddDefaulted_GetRef();
+	Modifier.Attribute = UPolarisAttributeSet::GetIncomingDamageAttribute();
+	Modifier.ModifierOp = EGameplayModOp::Additive;
+	Modifier.ModifierMagnitude = FGameplayEffectModifierMagnitude(FScalableFloat(DamageAmount));
+
+	FGameplayEffectContextHandle ContextHandle = AbilitySystemComponent->MakeEffectContext();
+	ContextHandle.AddSourceObject(this);
+
+	AbilitySystemComponent->ApplyGameplayEffectToSelf(DamageGE, 1.0f, ContextHandle);
+#endif
+}
+
+void APolarisPlayerCharacter::TestSpendStamina(float Amount)
+{
+#if !UE_BUILD_SHIPPING
+	if (!AbilitySystemComponent || Amount <= 0.0f) return;
+
+	UGameplayEffect* CostGE = NewObject<UGameplayEffect>(GetTransientPackage());
+	CostGE->DurationPolicy = EGameplayEffectDurationType::Instant;
+
+	FGameplayModifierInfo& Modifier = CostGE->Modifiers.AddDefaulted_GetRef();
+	Modifier.Attribute = UPolarisAttributeSet::GetStaminaAttribute();
+	Modifier.ModifierOp = EGameplayModOp::Additive;
+	Modifier.ModifierMagnitude = FGameplayEffectModifierMagnitude(FScalableFloat(-Amount));
+
+	FGameplayEffectContextHandle ContextHandle = AbilitySystemComponent->MakeEffectContext();
+	ContextHandle.AddSourceObject(this);
+
+	AbilitySystemComponent->ApplyGameplayEffectToSelf(CostGE, 1.0f, ContextHandle);
+#endif
 }
 
 void APolarisPlayerCharacter::Move(const FInputActionValue& Value)
@@ -151,6 +199,24 @@ void APolarisPlayerCharacter::Input_StopFiring()
 void APolarisPlayerCharacter::Input_StartReloading()
 {
 	if (CombatComponent) CombatComponent->StartReloading();
+}
+
+void APolarisPlayerCharacter::Input_Dash()
+{
+	if (!AbilitySystemComponent) return;
+
+	FGameplayTagContainer DashTagContainer;
+	DashTagContainer.AddTag(PolarisGameplayTags::Ability_Mobility_Dash);
+	AbilitySystemComponent->TryActivateAbilitiesByTag(DashTagContainer);
+}
+
+void APolarisPlayerCharacter::Input_OverloadShield()
+{
+	if (!AbilitySystemComponent) return;
+
+	FGameplayTagContainer ShieldTagContainer;
+	ShieldTagContainer.AddTag(PolarisGameplayTags::Ability_Defense_OverloadShield);
+	AbilitySystemComponent->TryActivateAbilitiesByTag(ShieldTagContainer);
 }
 
 void APolarisPlayerCharacter::UpdateADSCamera(float DeltaTime)

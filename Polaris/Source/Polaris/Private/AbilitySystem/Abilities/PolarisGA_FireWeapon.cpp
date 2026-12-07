@@ -26,6 +26,7 @@ UPolarisGA_FireWeapon::UPolarisGA_FireWeapon()
 
 	ActivationBlockedTags.AddTag(PolarisGameplayTags::State_WeaponBlocked);
 	ActivationBlockedTags.AddTag(PolarisGameplayTags::State_Action_Reloading);
+	ActivationBlockedTags.AddTag(PolarisGameplayTags::State_Block_Fire);
 }
 
 bool UPolarisGA_FireWeapon::CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayTagContainer* SourceTags, const FGameplayTagContainer* TargetTags, FGameplayTagContainer* OptionalRelevantTags) const
@@ -70,10 +71,14 @@ void UPolarisGA_FireWeapon::FireShot()
 		return;
 	}
 
-	if (GetAbilitySystemComponentFromActorInfo()->HasMatchingGameplayTag(PolarisGameplayTags::State_WeaponBlocked))
+	if (const UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo())
 	{
-		EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, true);
-		return;
+		if (ASC->HasMatchingGameplayTag(PolarisGameplayTags::State_WeaponBlocked)
+			|| ASC->HasMatchingGameplayTag(PolarisGameplayTags::State_Block_Fire))
+		{
+			EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, true);
+			return;
+		}
 	}
 
 	if (!Character->IsAlignedWithCamera(55.0f))
@@ -203,7 +208,7 @@ void UPolarisGA_FireWeapon::ApplyDamageToTarget(const FHitResult& HitResult, flo
 		FGameplayEffectSpecHandle SpecHandle = SourceASC->MakeOutgoingSpec(DamageEffectClass, GetAbilityLevel(), ContextHandle);
 		if (SpecHandle.IsValid())
 		{
-			SpecHandle.Data->SetSetByCallerMagnitude(PolarisGameplayTags::Data_Damage, -FinalDamage);
+			SpecHandle.Data->SetSetByCallerMagnitude(PolarisGameplayTags::Data_Damage, FinalDamage);
 			SourceASC->ApplyGameplayEffectSpecToTarget(*SpecHandle.Data.Get(), TargetASC);
 		}
 	}

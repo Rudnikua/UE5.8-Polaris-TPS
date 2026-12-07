@@ -16,8 +16,11 @@ UPolarisGA_Reload::UPolarisGA_Reload()
 	SetAssetTags(AssetTags);
 
 	ActivationOwnedTags.AddTag(PolarisGameplayTags::State_Action_Reloading);
+	ActivationOwnedTags.AddTag(PolarisGameplayTags::State_Block_Fire);
+	ActivationOwnedTags.AddTag(PolarisGameplayTags::State_Block_Aim);
 
 	ActivationBlockedTags.AddTag(PolarisGameplayTags::State_Action_Reloading);
+	ActivationBlockedTags.AddTag(PolarisGameplayTags::State_Block_Reload);
 
 	CancelAbilitiesWithTag.AddTag(PolarisGameplayTags::Ability_Combat_Fire);
 }

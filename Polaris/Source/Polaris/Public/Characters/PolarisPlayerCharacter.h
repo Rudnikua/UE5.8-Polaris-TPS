@@ -22,6 +22,13 @@ public:
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 	virtual void ApplyWeaponRecoil() override;
 
+	/** Debug console commands for Phase 3 testing */
+	UFUNCTION(Exec)
+	void TestSelfDamage(float DamageAmount = 35.0f);
+
+	UFUNCTION(Exec)
+	void TestSpendStamina(float Amount = 40.0f);
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -35,6 +42,8 @@ private:
 	void Input_StartFiring();
 	void Input_StopFiring();
 	void Input_StartReloading();
+	void Input_Dash();
+	void Input_OverloadShield();
 
 	/** Camera & Recoil Update Loops */
 	void UpdateADSCamera(float DeltaTime);
@@ -71,6 +80,12 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Polaris|Input", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UInputAction> ReloadAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Polaris|Input", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UInputAction> DashAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Polaris|Input", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UInputAction> OverloadShieldAction;
 
 	/** ADS Camera Settings */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Polaris|Camera|ADS", meta = (AllowPrivateAccess = "true"))

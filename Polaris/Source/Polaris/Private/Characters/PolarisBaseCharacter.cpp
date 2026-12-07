@@ -2,6 +2,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "AbilitySystemComponent.h"
 #include "Abilities/GameplayAbility.h"
+#include "GameplayEffect.h"
+#include "GameplayEffectTypes.h"
 #include "AbilitySystem/PolarisAttributeSet.h"
 #include "AbilitySystem/PolarisCombatAttributeSet.h"
 #include "AbilitySystem/PolarisGameplayTags.h"
@@ -42,7 +44,20 @@ void APolarisBaseCharacter::PossessedBy(AController* NewController)
 	if (AbilitySystemComponent)
 	{
 		AbilitySystemComponent->InitAbilityActorInfo(this, this);
-		GiveStartupAbilities();
+
+		if (!bGASInitialized)
+		{
+			bGASInitialized = true;
+
+			GiveStartupAbilities();
+			ApplyStartupEffects();
+
+			if (AttributeSet)
+			{
+				AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(AttributeSet->GetMoveSpeedMultiplierAttribute())
+					.AddUObject(this, &APolarisBaseCharacter::OnMoveSpeedMultiplierChanged);
+			}
+		}
 	}
 }
 
@@ -60,6 +75,31 @@ void APolarisBaseCharacter::GiveStartupAbilities()
 	}
 }
 
+void APolarisBaseCharacter::ApplyStartupEffects()
+{
+	if (!AbilitySystemComponent) return;
+
+	FGameplayEffectContextHandle ContextHandle = AbilitySystemComponent->MakeEffectContext();
+	ContextHandle.AddSourceObject(this);
+
+	for (const TSubclassOf<UGameplayEffect>& EffectClass : StartupEffects)
+	{
+		if (EffectClass)
+		{
+			FGameplayEffectSpecHandle SpecHandle = AbilitySystemComponent->MakeOutgoingSpec(EffectClass, 1.0f, ContextHandle);
+			if (SpecHandle.IsValid())
+			{
+				AbilitySystemComponent->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+			}
+		}
+	}
+}
+
+void APolarisBaseCharacter::OnMoveSpeedMultiplierChanged(const FOnAttributeChangeData& Data)
+{
+	UpdateCharacterRotationMode();
+}
+
 void APolarisBaseCharacter::UpdateCharacterRotationMode()
 {
 	const bool bOrientToCam = ShouldOrientToCamera();
@@ -68,10 +108,13 @@ void APolarisBaseCharacter::UpdateCharacterRotationMode()
 
 	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
 	{
+		const float BaseWalkSpeed = bOrientToCam ? CombatWalkSpeed : DefaultWalkSpeed;
+		const float SpeedMultiplier = AttributeSet ? AttributeSet->GetMoveSpeedMultiplier() : 1.0f;
+
 		MoveComp->bOrientRotationToMovement = !bOrientToCam;
 		MoveComp->bUseControllerDesiredRotation = bOrientToCam;
 		MoveComp->RotationRate = FRotator(0.0f, bOrientToCam ? CombatRotationRateYaw : DefaultRotationRateYaw, 0.0f);
-		MoveComp->MaxWalkSpeed = bOrientToCam ? CombatWalkSpeed : DefaultWalkSpeed;
+		MoveComp->MaxWalkSpeed = BaseWalkSpeed * SpeedMultiplier;
 	}
 }
 
@@ -99,6 +142,11 @@ bool APolarisBaseCharacter::IsReloading() const
 bool APolarisBaseCharacter::IsWeaponBlocked() const
 {
 	return AbilitySystemComponent && AbilitySystemComponent->HasMatchingGameplayTag(PolarisGameplayTags::State_WeaponBlocked);
+}
+
+bool APolarisBaseCharacter::IsDashing() const
+{
+	return AbilitySystemComponent && AbilitySystemComponent->HasMatchingGameplayTag(PolarisGameplayTags::State_Action_Dashing);
 }
 
 bool APolarisBaseCharacter::ShouldOrientToCamera() const

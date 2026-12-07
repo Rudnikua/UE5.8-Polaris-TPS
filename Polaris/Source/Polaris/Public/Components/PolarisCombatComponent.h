@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "GameplayTagContainer.h"
 #include "PolarisCombatComponent.generated.h"
 
 class APolarisBaseCharacter;
@@ -39,6 +40,7 @@ private:
 	void SpawnDefaultWeapon();
 	void OnEquipMontageEnded(UAnimMontage* Montage, bool bInterrupted);
 	void OnHipFireRotationTimeout();
+	void OnBlockAimTagChanged(const FGameplayTag CallbackTag, int32 NewCount);
 
 	void UpdateWallCollisionTrace(float DeltaTime);
 	void UpdateWeaponAimData(float DeltaTime);
