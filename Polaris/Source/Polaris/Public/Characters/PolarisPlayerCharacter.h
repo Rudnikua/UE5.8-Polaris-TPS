@@ -109,6 +109,16 @@ private:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Polaris|Camera|ADS", meta = (AllowPrivateAccess = "true"))
 	float CameraInterpSpeed = 12.0f;
 
+	/** Dash Camera Punch Settings */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Polaris|Camera|Dash", meta = (AllowPrivateAccess = "true"))
+	float DashFOV = 104.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Polaris|Camera|Dash", meta = (AllowPrivateAccess = "true"))
+	float DashArmLength = 345.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Polaris|Camera|Dash", meta = (AllowPrivateAccess = "true"))
+	float DashCameraInterpSpeed = 18.0f;
+
 	/** Recoil Runtime State */
 	FVector2D TargetRecoil = FVector2D::ZeroVector;
 	FVector2D CurrentRecoil = FVector2D::ZeroVector;

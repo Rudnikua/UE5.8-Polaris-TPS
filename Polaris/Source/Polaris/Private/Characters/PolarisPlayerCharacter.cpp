@@ -223,14 +223,17 @@ void APolarisPlayerCharacter::UpdateADSCamera(float DeltaTime)
 {
 	if (!CameraBoom || !FollowCamera) return;
 
+	const bool bDashing = IsDashing();
 	const bool bCurrentlyAiming = IsAiming() && !IsWeaponBlocked();
-	const float TargetFOV = bCurrentlyAiming ? AimFOV : DefaultFOV;
-	const float TargetArmLength = bCurrentlyAiming ? AimArmLength : DefaultArmLength;
-	const FVector TargetSocketOffset = bCurrentlyAiming ? AimSocketOffset : DefaultSocketOffset;
 
-	FollowCamera->SetFieldOfView(FMath::FInterpTo(FollowCamera->FieldOfView, TargetFOV, DeltaTime, CameraInterpSpeed));
-	CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, TargetArmLength, DeltaTime, CameraInterpSpeed);
-	CameraBoom->SocketOffset = FMath::VInterpTo(CameraBoom->SocketOffset, TargetSocketOffset, DeltaTime, CameraInterpSpeed);
+	const float TargetFOV = bDashing ? DashFOV : (bCurrentlyAiming ? AimFOV : DefaultFOV);
+	const float TargetArmLength = bDashing ? DashArmLength : (bCurrentlyAiming ? AimArmLength : DefaultArmLength);
+	const FVector TargetSocketOffset = bCurrentlyAiming ? AimSocketOffset : DefaultSocketOffset;
+	const float InterpSpeed = bDashing ? DashCameraInterpSpeed : CameraInterpSpeed;
+
+	FollowCamera->SetFieldOfView(FMath::FInterpTo(FollowCamera->FieldOfView, TargetFOV, DeltaTime, InterpSpeed));
+	CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, TargetArmLength, DeltaTime, InterpSpeed);
+	CameraBoom->SocketOffset = FMath::VInterpTo(CameraBoom->SocketOffset, TargetSocketOffset, DeltaTime, InterpSpeed);
 }
 
 void APolarisPlayerCharacter::UpdateRecoil(float DeltaTime)

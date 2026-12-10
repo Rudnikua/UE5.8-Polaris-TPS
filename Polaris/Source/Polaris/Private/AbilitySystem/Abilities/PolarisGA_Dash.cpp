@@ -6,6 +6,9 @@
 #include "GameFramework/RootMotionSource.h"
 #include "Animation/AnimInstance.h"
 #include "NiagaraFunctionLibrary.h"
+#include "NiagaraComponent.h"
+#include "Components/PolarisCombatComponent.h"
+#include "Weapons/PolarisWeapon.h"
 #include "Kismet/GameplayStatics.h"
 
 UPolarisGA_Dash::UPolarisGA_Dash()
@@ -100,6 +103,25 @@ void UPolarisGA_Dash::ActivateAbility(
 		UGameplayStatics::PlaySoundAtLocation(GetWorld(), DashSound, Character->GetActorLocation());
 	}
 
+	if (bUseFlashStep)
+	{
+		SetCharacterFlashHidden(Character, true);
+		bIsFlashHidden = true;
+
+		if (FlashTrailVFX)
+		{
+			ActiveTrailComponent = UNiagaraFunctionLibrary::SpawnSystemAttached(
+				FlashTrailVFX,
+				Character->GetRootComponent(),
+				NAME_None,
+				FVector::ZeroVector,
+				FRotator::ZeroRotator,
+				EAttachLocation::SnapToTarget,
+				true
+			);
+		}
+	}
+
 	UAbilityTask_ApplyRootMotionConstantForce* DashTask =
 		UAbilityTask_ApplyRootMotionConstantForce::ApplyRootMotionConstantForce(
 			this,
@@ -123,6 +145,42 @@ void UPolarisGA_Dash::ActivateAbility(
 
 	DashTask->OnFinish.AddDynamic(this, &UPolarisGA_Dash::OnDashFinished);
 	DashTask->ReadyForActivation();
+}
+
+void UPolarisGA_Dash::EndAbility(
+	const FGameplayAbilitySpecHandle Handle,
+	const FGameplayAbilityActorInfo* ActorInfo,
+	const FGameplayAbilityActivationInfo ActivationInfo,
+	bool bReplicateEndAbility,
+	bool bWasCancelled)
+{
+	if (bIsFlashHidden)
+	{
+		bIsFlashHidden = false;
+
+		if (APolarisBaseCharacter* Character = Cast<APolarisBaseCharacter>(GetAvatarActorFromActorInfo()))
+		{
+			SetCharacterFlashHidden(Character, false);
+
+			if (DashVFX)
+			{
+				UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+					GetWorld(),
+					DashVFX,
+					Character->GetActorLocation(),
+					Character->GetActorRotation()
+				);
+			}
+		}
+	}
+
+	if (ActiveTrailComponent)
+	{
+		ActiveTrailComponent->Deactivate();
+		ActiveTrailComponent = nullptr;
+	}
+
+	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }
 
 FVector UPolarisGA_Dash::CalculateDashDirection(const APolarisBaseCharacter* Character) const
@@ -150,6 +208,24 @@ FVector UPolarisGA_Dash::CalculateDashDirection(const APolarisBaseCharacter* Cha
 	}
 
 	return Direction.GetSafeNormal();
+}
+
+void UPolarisGA_Dash::SetCharacterFlashHidden(APolarisBaseCharacter* Character, bool bHidden) const
+{
+	if (!Character) return;
+
+	if (USkeletalMeshComponent* Mesh = Character->GetMesh())
+	{
+		Mesh->SetVisibility(!bHidden, true);
+	}
+
+	if (const UPolarisCombatComponent* CombatComp = Character->GetCombatComponent())
+	{
+		if (APolarisWeapon* Weapon = CombatComp->GetCurrentWeapon())
+		{
+			Weapon->SetActorHiddenInGame(bHidden);
+		}
+	}
 }
 
 void UPolarisGA_Dash::OnDashFinished()

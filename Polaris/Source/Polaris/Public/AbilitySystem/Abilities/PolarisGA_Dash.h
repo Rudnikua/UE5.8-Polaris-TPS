@@ -8,6 +8,7 @@ class APolarisBaseCharacter;
 class UCurveFloat;
 class UAnimMontage;
 class UNiagaraSystem;
+class UNiagaraComponent;
 class USoundBase;
 
 UCLASS()
@@ -34,8 +35,17 @@ protected:
 		const FGameplayEventData* TriggerEventData
 	) override;
 
+	virtual void EndAbility(
+		const FGameplayAbilitySpecHandle Handle,
+		const FGameplayAbilityActorInfo* ActorInfo,
+		const FGameplayAbilityActivationInfo ActivationInfo,
+		bool bReplicateEndAbility,
+		bool bWasCancelled
+	) override;
 private:
 	FVector CalculateDashDirection(const APolarisBaseCharacter* Character) const;
+
+	void SetCharacterFlashHidden(APolarisBaseCharacter* Character, bool bHidden) const;
 
 	UFUNCTION()
 	void OnDashFinished();
@@ -65,4 +75,17 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Polaris|Dash|FX", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<USoundBase> DashSound;
+
+	/** Flash Step Settings */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Polaris|Dash|FlashStep", meta = (AllowPrivateAccess = "true"))
+	bool bUseFlashStep = true;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Polaris|Dash|FlashStep", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UNiagaraSystem> FlashTrailVFX;
+
+	/** Runtime State */
+	UPROPERTY()
+	TObjectPtr<UNiagaraComponent> ActiveTrailComponent;
+
+	bool bIsFlashHidden = false;
 };
